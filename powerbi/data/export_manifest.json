@@ -1,0 +1,14 @@
+{
+  "synthetic_disclosure": "SYNTHETIC DATASET \u2014 All borrowers, applications, loans, repayment histories, and default outcomes are synthetically generated for analytical demonstration.",
+  "as_of_date": "2025-12-31",
+  "tables": {
+    "Dim_Date": 2922,
+    "Dim_Customer": 10000,
+    "Dim_Loan_Product": 6,
+    "Dim_Credit_Profile": 15000,
+    "Fact_Loans": 10000,
+    "Fact_Repayments": 124002,
+    "Fact_Applications": 15000,
+    "Fact_Repayment_Schedule": 393096
+  }
+}

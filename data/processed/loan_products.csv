@@ -1,0 +1,7 @@
+product_id,product_code,product_name,product_category,is_secured,min_amount,max_amount,base_interest_rate,min_interest_rate,max_interest_rate,allowed_tenures,origination_fee_pct,target_loss_severity,is_synthetic
+PROD-01,PERS,Personal Unsecured,Consumer Unsecured,False,2000.0,35000.0,14.5,10.5,24.5,"12,24,36,48",2.5,0.78,True
+PROD-02,AUTO,Auto Finance,Consumer Secured,True,8000.0,60000.0,8.5,5.9,14.5,"24,36,48,60",1.0,0.42,True
+PROD-03,HOME,Home Improvement,Property Linked,True,5000.0,50000.0,10.2,7.2,16.5,"24,36,48,60",1.5,0.5,True
+PROD-04,SMBW,SMB Working Capital,Small Business,False,10000.0,100000.0,15.8,11.5,25.0,"12,24,36,48",3.0,0.72,True
+PROD-05,EDUC,Education Loan,Consumer Unsecured,False,3000.0,40000.0,9.8,6.8,15.5,"24,36,48,60",1.0,0.68,True
+PROD-06,DCON,Debt Consolidation,Consumer Unsecured,False,5000.0,45000.0,12.8,8.9,21.5,"24,36,48,60",2.0,0.75,True

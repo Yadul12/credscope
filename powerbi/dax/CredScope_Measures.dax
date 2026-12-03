@@ -1,0 +1,280 @@
+-- =============================================================================
+-- CredScope – Credit Risk & Loan Portfolio Intelligence
+-- File: powerbi/dax/CredScope_Measures.dax
+-- Purpose: Production DAX measure library matching canonical metric definitions
+--          in docs/metric_definitions.md, PostgreSQL views, Python, and Excel.
+-- Valuation Snapshot Date (AS_OF_DATE): 2025-12-31
+-- Notice: ALL DATA IS 100% SYNTHETIC AND SIMULATED FOR ANALYTICAL DEMONSTRATION.
+-- =============================================================================
+
+-- =============================================================================
+-- 1. PORTFOLIO VOLUME & EXPOSURE MEASURES
+-- =============================================================================
+
+Total Loan Disbursement =
+// Numerator: Sum of contractual principal across all disbursed loans.
+// Date logic: Active relationship Dim_Date[date_key] -> Fact_Loans[disbursement_date_key].
+SUM ( Fact_Loans[principal_amount] )
+
+Disbursed Loan Count =
+COUNTROWS ( Fact_Loans )
+
+Active Loan Count =
+CALCULATE (
+    COUNTROWS ( Fact_Loans ),
+    Fact_Loans[loan_status] = "Active"
+)
+
+Defaulted Loan Count =
+CALCULATE (
+    COUNTROWS ( Fact_Loans ),
+    Fact_Loans[is_default] = 1
+)
+
+Paid Off Loan Count =
+CALCULATE (
+    COUNTROWS ( Fact_Loans ),
+    Fact_Loans[loan_status] = "Paid Off"
+)
+
+Outstanding Principal =
+// Gross contractual unpaid principal remaining on all open loans (Active + Defaulted)
+// as of AS_OF_DATE (2025-12-31), prior to write-off. Paid Off loans carry 0.
+CALCULATE (
+    SUM ( Fact_Loans[outstanding_principal] ),
+    Fact_Loans[loan_status] <> "Paid Off"
+)
+
+Principal Paid Down % =
+VAR _Disbursed = [Total Loan Disbursement]
+VAR _Outstanding = [Outstanding Principal]
+RETURN
+    DIVIDE ( _Disbursed - _Outstanding, _Disbursed, 0 )
+
+Average Loan Amount =
+AVERAGE ( Fact_Loans[principal_amount] )
+
+Average Interest Rate =
+// Simple unweighted arithmetic mean APR across disbursed loans (stored as percentage points; divide by 100 for % format).
+DIVIDE ( AVERAGE ( Fact_Loans[interest_rate] ), 100, 0 )
+
+Weighted Average Interest Rate (WAIR) =
+// Exposure-weighted APR: SUM(principal_amount * interest_rate) / SUM(principal_amount).
+VAR _WeightedSum =
+    SUMX (
+        Fact_Loans,
+        Fact_Loans[principal_amount] * ( Fact_Loans[interest_rate] / 100 )
+    )
+RETURN
+    DIVIDE ( _WeightedSum, [Total Loan Disbursement], 0 )
+
+-- =============================================================================
+-- 2. APPLICATION FUNNEL & APPROVAL MEASURES
+-- =============================================================================
+
+Total Applications =
+COUNTROWS ( Fact_Applications )
+
+Approved Applications =
+CALCULATE (
+    COUNTROWS ( Fact_Applications ),
+    Fact_Applications[application_status] = "Approved"
+)
+
+Rejected Applications =
+CALCULATE (
+    COUNTROWS ( Fact_Applications ),
+    Fact_Applications[application_status] = "Rejected"
+)
+
+Loan Approval Rate =
+// Numerator: Approved applications | Denominator: Total submitted applications (Approved + Rejected + Withdrawn).
+// Date logic: Uses USERELATIONSHIP to Dim_Date if filtering by application_date_key.
+DIVIDE ( [Approved Applications], [Total Applications], 0 )
+
+Disbursement Pull-Through Rate =
+// Share of approved applications that proceed to funded disbursement.
+VAR _FundedApps =
+    CALCULATE (
+        COUNTROWS ( Fact_Applications ),
+        Fact_Applications[is_disbursed] = 1
+    )
+RETURN
+    DIVIDE ( _FundedApps, [Approved Applications], 0 )
+
+-- =============================================================================
+-- 3. REPAYMENT & COLLECTION EFFICIENCY MEASURES
+-- =============================================================================
+
+Total Repayments =
+// Total cash collected (principal + interest + late fees across Scheduled, Late, Partial, Prepayment & Recovery)
+// through AS_OF_DATE (2025-12-31).
+// Note: When trending by payment month on Dim_Date, activate the inactive relationship
+// Dim_Date[date_key] -> Fact_Repayments[payment_date_key] via USERELATIONSHIP.
+SUM ( Fact_Repayments[amount_paid] )
+
+Total Repayments (By Payment Date) =
+CALCULATE (
+    SUM ( Fact_Repayments[amount_paid] ),
+    USERELATIONSHIP ( Dim_Date[date_key], Fact_Repayments[payment_date_key] )
+)
+
+Total Interest Income Collected =
+SUM ( Fact_Repayments[interest_paid] )
+
+Total Late Fees Collected =
+SUM ( Fact_Repayments[late_fee_paid] )
+
+Total Origination Fees =
+SUM ( Fact_Loans[origination_fee] )
+
+Total Scheduled Due (As Of Cutoff) =
+// Cohort-matched contractual total due across installments with due_date <= 2025-12-31.
+SUM ( Fact_Loans[scheduled_total_due_asof] )
+
+Collection Efficiency =
+// Cohort-matched regular collections (excluding penalty late fees and post-default recoveries,
+// with early prepayments capped at scheduled_due_asof) divided by scheduled_total_due_asof.
+// Guarantees 100% parity with PostgreSQL vw_loan_portfolio_snapshot and Excel Portfolio_Summary.
+VAR _EffectiveCollected = SUM ( Fact_Loans[effective_collected_due_asof] )
+VAR _ScheduledDue = [Total Scheduled Due (As Of Cutoff)]
+RETURN
+    DIVIDE ( _EffectiveCollected, _ScheduledDue, 0 )
+
+On-Time Installment Rate =
+DIVIDE (
+    SUM ( Fact_Loans[on_time_installments] ),
+    SUM ( Fact_Loans[installments_due_count] ),
+    0
+)
+
+Overdue Installment Rate =
+DIVIDE (
+    SUM ( Fact_Loans[missed_installments_count] ),
+    SUM ( Fact_Loans[installments_due_count] ),
+    0
+)
+
+-- =============================================================================
+-- 4. DEFAULT, PORTFOLIO AT RISK (PAR 30 / 60 / 90) & RECOVERY MEASURES
+-- =============================================================================
+
+Default Rate =
+// Primary Default Rate (Loan-Count Basis, Basel III / IFRS 9 Stage 3 >= 90 DPD as of 2025-12-31).
+// Numerator: Loans with DPD >= 90 | Denominator: All disbursed loans in filter context.
+DIVIDE ( [Defaulted Loan Count], [Disbursed Loan Count], 0 )
+
+Default Rate (Disbursed Principal Basis) =
+// Originated principal of defaulted loans / Total originated principal.
+VAR _DefaultedDisbursed =
+    CALCULATE (
+        SUM ( Fact_Loans[principal_amount] ),
+        Fact_Loans[is_default] = 1
+    )
+RETURN
+    DIVIDE ( _DefaultedDisbursed, [Total Loan Disbursement], 0 )
+
+PAR 30 Balance =
+// Entire open outstanding principal on loans >= 30 Days Past Due (cumulative: includes 30-59, 60-89, 90+ DPD).
+CALCULATE (
+    [Outstanding Principal],
+    Fact_Loans[is_par30] = 1
+)
+
+PAR 60 Balance =
+// Entire open outstanding principal on loans >= 60 Days Past Due (cumulative: includes 60-89, 90+ DPD).
+CALCULATE (
+    [Outstanding Principal],
+    Fact_Loans[is_par60] = 1
+)
+
+PAR 90 Balance =
+// Entire open outstanding principal on loans >= 90 Days Past Due (Non-Performing Loan exposure).
+CALCULATE (
+    [Outstanding Principal],
+    Fact_Loans[is_par90] = 1
+)
+
+PAR 30 =
+// Portfolio at Risk >= 30 DPD ratio: PAR 30 Balance / Total Open Outstanding Principal.
+DIVIDE ( [PAR 30 Balance], [Outstanding Principal], 0 )
+
+PAR 60 =
+// Portfolio at Risk >= 60 DPD ratio: PAR 60 Balance / Total Open Outstanding Principal.
+DIVIDE ( [PAR 60 Balance], [Outstanding Principal], 0 )
+
+PAR 90 =
+// Portfolio at Risk >= 90 DPD (NPL) ratio: PAR 90 Balance / Total Open Outstanding Principal.
+DIVIDE ( [PAR 90 Balance], [Outstanding Principal], 0 )
+
+Exposure at Default (EAD) =
+// Unpaid contractual principal at default trigger prior to post-default recovery cash flows.
+SUM ( Fact_Loans[ead_amount] )
+
+Total Recoveries =
+SUM ( Fact_Loans[recovery_amount_paid] )
+
+Recovery Rate =
+// Post-default collections recoveries divided by Exposure at Default (EAD).
+DIVIDE ( [Total Recoveries], [Exposure at Default (EAD)], 0 )
+
+Net Unrecovered Loss Exposure =
+[Exposure at Default (EAD)] - [Total Recoveries]
+
+-- =============================================================================
+-- 5. DELINQUENCY DISTRIBUTION & CONCENTRATION MEASURES
+-- =============================================================================
+
+Delinquency Distribution (% of Open Principal) =
+// Share of open portfolio principal sitting in the selected delinquency_bucket.
+// Place Fact_Loans[delinquency_bucket] on rows/axis (sorted by delinquency_bucket_sort).
+VAR _BucketPrincipal = [Outstanding Principal]
+VAR _AllOpenPrincipal =
+    CALCULATE (
+        [Outstanding Principal],
+        ALL ( Fact_Loans[delinquency_bucket], Fact_Loans[delinquency_bucket_sort] )
+    )
+RETURN
+    DIVIDE ( _BucketPrincipal, _AllOpenPrincipal, 0 )
+
+Delinquency Distribution (% of Loans) =
+// Share of total disbursed loan count sitting in the selected delinquency_bucket.
+VAR _BucketLoans = [Disbursed Loan Count]
+VAR _AllLoans =
+    CALCULATE (
+        [Disbursed Loan Count],
+        ALL ( Fact_Loans[delinquency_bucket], Fact_Loans[delinquency_bucket_sort] )
+    )
+RETURN
+    DIVIDE ( _BucketLoans, _AllLoans, 0 )
+
+Portfolio Exposure Share % =
+// Segment share of total open outstanding principal (use with Product, Region, Credit Tier, etc.).
+DIVIDE (
+    [Outstanding Principal],
+    CALCULATE ( [Outstanding Principal], ALLSELECTED ( Fact_Loans ) ),
+    0
+)
+
+-- =============================================================================
+-- 6. TIME INTELLIGENCE & VINTAGE MONITORING MEASURES
+-- =============================================================================
+
+MoM Disbursement Growth % =
+VAR _CurrentDisb = [Total Loan Disbursement]
+VAR _PrevMonthDisb =
+    CALCULATE (
+        [Total Loan Disbursement],
+        DATEADD ( Dim_Date[full_date], -1, MONTH )
+    )
+RETURN
+    DIVIDE ( _CurrentDisb - _PrevMonthDisb, _PrevMonthDisb, BLANK () )
+
+Cumulative Disbursed Principal =
+CALCULATE (
+    [Total Loan Disbursement],
+    FILTER (
+        ALLSELECTED ( Dim_Date[full_date] ),
+        Dim_Date[full_date] <= MAX ( Dim_Date[full_date] )
+    )
+)

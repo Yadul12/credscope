@@ -1,0 +1,54 @@
+{
+  "generated_at": "2026-12-03T10:26:09.298814",
+  "synthetic_disclosure": "SYNTHETIC DATASET \u2014 All borrowers, applications, loans, repayment histories, and default outcomes are synthetically generated for analytical demonstration.",
+  "referential_integrity_passed": true,
+  "tables": {
+    "loan_products": {
+      "raw_rows": 6,
+      "clean_rows": 6
+    },
+    "customers": {
+      "raw_rows": 10078,
+      "duplicates_removed": 78,
+      "region_standardized": 165,
+      "employment_standardized": 120,
+      "invalid_age_fixed": 14,
+      "invalid_income_outliers_flagged": 12,
+      "missing_employment_imputed": 140,
+      "missing_or_outlier_income_imputed": 227,
+      "clean_rows": 10000
+    },
+    "loan_applications": {
+      "raw_rows": 15096,
+      "duplicates_removed": 96,
+      "status_standardized": 150,
+      "missing_channel_imputed": 130,
+      "missing_purpose_imputed": 95,
+      "clean_rows": 15000
+    },
+    "credit_assessments": {
+      "raw_rows": 15064,
+      "duplicates_removed": 64,
+      "invalid_credit_scores_fixed": 16,
+      "missing_utilization_imputed": 115,
+      "clean_rows": 15000
+    },
+    "loans": {
+      "raw_rows": 10045,
+      "duplicates_removed": 45,
+      "status_whitespace_fixed": 85,
+      "clean_rows": 10000
+    },
+    "repayment_schedule": {
+      "raw_rows": 393096,
+      "clean_rows": 393096
+    },
+    "repayments": {
+      "raw_rows": 124187,
+      "duplicates_removed": 185,
+      "payment_type_standardized": 190,
+      "missing_payment_channel_imputed": 260,
+      "clean_rows": 124002
+    }
+  }
+}

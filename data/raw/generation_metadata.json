@@ -1,0 +1,66 @@
+{
+  "synthetic_disclosure": "SYNTHETIC DATASET \u2014 All borrowers, applications, loans, repayment histories, and default outcomes are synthetically generated for analytical demonstration.",
+  "random_seed": 20251231,
+  "origination_start_date": "2024-01-01",
+  "origination_end_date": "2025-06-30",
+  "as_of_date": "2025-12-31",
+  "clean_row_counts": {
+    "loan_products": 6,
+    "customers": 10000,
+    "loan_applications": 15000,
+    "credit_assessments": 15000,
+    "loans": 10000,
+    "repayment_schedule": 393096,
+    "repayments": 124002
+  },
+  "raw_row_counts": {
+    "loan_products_raw": 6,
+    "customers_raw": 10078,
+    "loan_applications_raw": 15096,
+    "credit_assessments_raw": 15064,
+    "loans_raw": 10045,
+    "repayment_schedule_raw": 393096,
+    "repayments_raw": 124187
+  },
+  "loan_status_distribution": {
+    "Active": 7913,
+    "Defaulted": 1263,
+    "Paid Off": 824
+  },
+  "application_status_distribution": {
+    "Approved": 10580,
+    "Rejected": 3643,
+    "Withdrawn": 777
+  },
+  "defect_manifest": {
+    "customers": {
+      "injected_missing_annual_income": 215,
+      "injected_missing_employment_category": 140,
+      "injected_region_casing_whitespace": 165,
+      "injected_employment_casing_whitespace": 120,
+      "injected_invalid_age_outliers": 14,
+      "injected_invalid_income_outliers": 12,
+      "injected_duplicate_rows": 78
+    },
+    "loan_applications": {
+      "injected_missing_channel": 130,
+      "injected_missing_purpose": 95,
+      "injected_status_casing_whitespace": 150,
+      "injected_duplicate_rows": 96
+    },
+    "credit_assessments": {
+      "injected_missing_utilization": 115,
+      "injected_invalid_credit_scores": 16,
+      "injected_duplicate_rows": 64
+    },
+    "loans": {
+      "injected_status_whitespace": 85,
+      "injected_duplicate_rows": 45
+    },
+    "repayments": {
+      "injected_missing_payment_channel": 260,
+      "injected_payment_type_casing": 190,
+      "injected_duplicate_rows": 185
+    }
+  }
+}

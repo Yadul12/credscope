@@ -1,0 +1,35 @@
+# Python environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Local embedded PostgreSQL runtime data and portable binaries
+.pgdata/
+.pgbin/
+*.log
+
+# Environment secrets
+.env
+.env.local
+
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*.xlsx
+*.tmp
+
+# Keep generated project deliverables tracked (CSVs, workbook, reports, screenshots)
+!data/raw/*.csv
+!data/processed/*.csv
+!powerbi/data/*.csv
+!excel/*.xlsx
+!docs/screenshots/*.png
+!docs/diagrams/*.png

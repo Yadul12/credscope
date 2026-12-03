@@ -1,0 +1,60 @@
+[theme]
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@600;700&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+baseFontSize = 14
+baseRadius = "8px"
+buttonRadius = "8px"
+metricValueFontSize = "1.85rem"
+metricValueFontWeight = 700
+paddingTop = "1.25rem"
+paddingBottom = "2rem"
+linkUnderline = false
+
+[theme.light]
+primaryColor = "#1D4ED8"
+backgroundColor = "#F8FAFC"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0F172A"
+borderColor = "#CBD5E1"
+linkColor = "#1D4ED8"
+dataframeHeaderBackgroundColor = "#0F2942"
+dataframeHeaderTextColor = "#FFFFFF"
+dataframeBorderColor = "#CBD5E1"
+chartCategoricalColors = ["#1D4ED8", "#0F766E", "#D97706", "#DC2626", "#7C3AED", "#0284C7", "#475569"]
+chartSequentialColors = ["#EFF6FF", "#DBEAFE", "#BFDBFE", "#93C5FD", "#60A5FA", "#3B82F6", "#2563EB", "#1D4ED8", "#1E40AF", "#1E3A8A"]
+
+[theme.light.sidebar]
+backgroundColor = "#0F2942"
+secondaryBackgroundColor = "#1E3A5F"
+textColor = "#F8FAFC"
+borderColor = "#334155"
+primaryColor = "#3B82F6"
+linkColor = "#93C5FD"
+codeBackgroundColor = "#1E293B"
+codeTextColor = "#F8FAFC"
+paddingTop = "0.75rem"
+
+[theme.dark]
+primaryColor = "#3B82F6"
+backgroundColor = "#0B1120"
+secondaryBackgroundColor = "#111827"
+textColor = "#F1F5F9"
+borderColor = "#334155"
+linkColor = "#60A5FA"
+dataframeHeaderBackgroundColor = "#1E293B"
+dataframeHeaderTextColor = "#F8FAFC"
+dataframeBorderColor = "#334155"
+chartCategoricalColors = ["#60A5FA", "#2DD4BF", "#FBBF24", "#F87171", "#A78BFA", "#38BDF8", "#94A3B8"]
+chartSequentialColors = ["#0F172A", "#1E3A5F", "#1E40AF", "#1D4ED8", "#2563EB", "#3B82F6", "#60A5FA", "#93C5FD", "#BFDBFE", "#DBEAFE"]
+
+[theme.dark.sidebar]
+backgroundColor = "#070D19"
+secondaryBackgroundColor = "#111827"
+textColor = "#F1F5F9"
+borderColor = "#1E293B"
+primaryColor = "#3B82F6"
+linkColor = "#93C5FD"
+codeBackgroundColor = "#1E293B"
+codeTextColor = "#F1F5F9"
+paddingTop = "0.75rem"

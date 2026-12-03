@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: credscope-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${CREDSCOPE_PG_DB:-credscope}
+      POSTGRES_USER: ${CREDSCOPE_PG_USER:-postgres}
+      POSTGRES_PASSWORD: ${CREDSCOPE_PG_PASSWORD:-credscope_dev}
+    ports:
+      - "${CREDSCOPE_PG_PORT:-55432}:5432"
+    volumes:
+      - credscope_pgdata:/var/lib/postgresql/data
+      - ./sql/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./sql/02_indexes.sql:/docker-entrypoint-initdb.d/02_indexes.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d credscope"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  credscope_pgdata:
