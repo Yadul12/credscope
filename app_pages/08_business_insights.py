@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import pandas as pd
 import streamlit as st
 
@@ -28,19 +29,28 @@ with st.container(border=True):
     metric_md = load_metric_definitions_markdown()
     excel_bytes = get_excel_workbook_bytes()
 
+    is_vercel = bool(os.getenv("VERCEL"))
     with dl_cols[0]:
-        st.download_button(
-            "Executive BI report (Markdown)",
-            data=report_md.encode("utf-8"),
-            file_name="CredScope_Executive_BI_Report.md",
-            mime="text/markdown",
-            icon=":material/download:",
-            width="stretch",
-            key="dl_exec_report_md",
-            disabled=not bool(report_md),
-        )
+        if is_vercel:
+            st.link_button(
+                "Executive BI report (Markdown)",
+                url="/api/downloads/executive-report.md",
+                icon=":material/download:",
+                width="stretch",
+            )
+        else:
+            st.download_button(
+                "Executive BI report (Markdown)",
+                data=report_md.encode("utf-8"),
+                file_name="CredScope_Executive_BI_Report.md",
+                mime="text/markdown",
+                icon=":material/download:",
+                width="stretch",
+                key="dl_exec_report_md",
+                disabled=not bool(report_md),
+            )
     with dl_cols[1]:
-        if excel_bytes is not None:
+        if excel_bytes is not None and not is_vercel:
             st.download_button(
                 "Formatted Excel workbook (.xlsx)",
                 data=excel_bytes,
@@ -58,15 +68,23 @@ with st.container(border=True):
                 width="stretch",
             )
     with dl_cols[2]:
-        st.download_button(
-            "Canonical metric definitions (MD)",
-            data=metric_md.encode("utf-8"),
-            file_name="CredScope_Metric_Definitions.md",
-            mime="text/markdown",
-            icon=":material/download:",
-            width="stretch",
-            key="dl_metric_defs_md",
-        )
+        if is_vercel:
+            st.link_button(
+                "Canonical metric definitions (MD)",
+                url="/api/downloads/metric-definitions.md",
+                icon=":material/download:",
+                width="stretch",
+            )
+        else:
+            st.download_button(
+                "Canonical metric definitions (MD)",
+                data=metric_md.encode("utf-8"),
+                file_name="CredScope_Metric_Definitions.md",
+                mime="text/markdown",
+                icon=":material/download:",
+                width="stretch",
+                key="dl_metric_defs_md",
+            )
 
 # Interactive View Switcher (segmented control prevents heavy hidden tab rendering!)
 section = st.segmented_control(

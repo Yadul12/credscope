@@ -1,10 +1,13 @@
 # CredScope — Credit Risk & Loan Portfolio Intelligence Platform
 
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-1D4ED8?style=flat-square)](https://www.python.org/)
+[![Live App on Vercel](https://img.shields.io/badge/Live_Demo-Vercel_Production-000000?style=flat-square&logo=vercel)](https://credscope-inky.vercel.app)
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-1D4ED8?style=flat-square)](https://www.python.org/)
 [![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-0F2942?style=flat-square)](https://www.postgresql.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.68%2B-FF4B4B?style=flat-square)](https://streamlit.io/)
 [![Excel Audited](https://img.shields.io/badge/Excel-9_Sheets_%C2%B7_0_Errors-15803D?style=flat-square)](excel/CredScope_Credit_Risk_Workbook.xlsx)
 [![Power BI DAX](https://img.shields.io/badge/Power_BI-Star_Schema_%2B_DAX-D97706?style=flat-square)](powerbi/dax/CredScope_Measures.dax)
+
+> **Live Production Platform:** https://credscope-inky.vercel.app *(8-page interactive Streamlit + Plotly analytics application deployed on Vercel Fluid Compute via FastAPI ASGI)*
 
 > **Synthetic Data Disclosure:** All 10,000 borrowers, 15,000 loan applications, 10,000 disbursed loans, 393,096 amortization schedule rows, 124,002 repayment/recovery transactions, and credit risk outcomes in CredScope are **100% synthetically generated and simulated** (`RANDOM_SEED = 20251231`) for banking analytics demonstration purposes.
 
@@ -90,9 +93,13 @@ Full table and column specifications are documented in [`docs/data_dictionary.md
 
 ```text
 credscope/
+├── app.py                              # FastAPI + Streamlit 1.68 ASGI entrypoint for Vercel production
 ├── streamlit_app.py                    # 8-page Streamlit application entrypoint
 ├── app_pages/                          # 8 modular multipage Streamlit views
 ├── .streamlit/config.toml              # Dual light/dark executive banking theme
+├── pyproject.toml                      # Lean runtime dependencies & Vercel entrypoint config
+├── vercel.json                         # Vercel Fluid Compute & function bundle config
+├── data/app_cache/                     # Compressed 2.95 MB verified Parquet snapshots for sub-second cloud loads
 ├── sql/                                # PostgreSQL DDL, indexes, COPY loader, 7 views, 38 queries
 ├── src/
 │   ├── config.py                       # Central domain constants & calendar cutoffs

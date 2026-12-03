@@ -89,9 +89,9 @@ with row2[0]:
     )
 with row2[1]:
     st.metric(
-        "PAR 30 / PAR 90",
-        f"{kpis['par30_rate']:.2f}% / {kpis['par90_rate']:.2f}%",
-        delta=f"{fmt_usd(kpis['par30_bal'])} at risk (>=30 DPD)",
+        "PAR 30 (At Risk)",
+        f"{kpis['par30_rate']:.2f}%",
+        delta=f"PAR 90: {kpis['par90_rate']:.2f}% · {fmt_usd(kpis['par30_bal'])}",
         delta_color="off",
         border=True,
         height="stretch",
