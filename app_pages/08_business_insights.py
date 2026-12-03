@@ -12,6 +12,7 @@ from src.app_utils.data_loader import (
     load_sql_results,
 )
 from src.app_utils.ui_components import render_page_toolbar
+from src.config import GITHUB_EXCEL_RAW_URL
 
 ctx = st.session_state["credscope_data"]
 render_page_toolbar(
@@ -39,16 +40,23 @@ with st.container(border=True):
             disabled=not bool(report_md),
         )
     with dl_cols[1]:
-        st.download_button(
-            "Formatted Excel workbook (.xlsx)",
-            data=excel_bytes if excel_bytes else b"",
-            file_name="CredScope_Credit_Risk_Workbook.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            icon=":material/download:",
-            width="stretch",
-            key="dl_excel_xlsx",
-            disabled=excel_bytes is None,
-        )
+        if excel_bytes is not None:
+            st.download_button(
+                "Formatted Excel workbook (.xlsx)",
+                data=excel_bytes,
+                file_name="CredScope_Credit_Risk_Workbook.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                icon=":material/download:",
+                width="stretch",
+                key="dl_excel_xlsx",
+            )
+        else:
+            st.link_button(
+                "Formatted Excel workbook (.xlsx)",
+                url=GITHUB_EXCEL_RAW_URL,
+                icon=":material/download:",
+                width="stretch",
+            )
     with dl_cols[2]:
         st.download_button(
             "Canonical metric definitions (MD)",

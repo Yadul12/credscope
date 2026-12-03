@@ -7,13 +7,14 @@ seamlessly to verified local processed CSV snapshots with identical definitions.
 from __future__ import annotations
 
 import json
+import os
 import numpy as np
 import pandas as pd
-from sqlalchemy import create_engine
 import streamlit as st
 
 from src.config import (
     AS_OF_DATE,
+    DATA_APP_CACHE_DIR,
     DATA_PROCESSED_DIR,
     DEFAULT_DPD_THRESHOLD,
     DOCS_DIR,
@@ -26,65 +27,114 @@ from src.config import (
     REPORTS_DIR,
     ROUNDING_TOLERANCE,
 )
-from src.db.manage_postgres import is_postgres_ready
 from src.metrics.definitions import build_loan_portfolio_snapshot, load_processed_tables
+
+
+def _try_load_from_postgres() -> dict | None:
+    """Attempt to load live analytical views from PostgreSQL 16 when available."""
+    if os.getenv("VERCEL") or os.getenv("CREDSCOPE_DISABLE_PG") == "1":
+        return None
+    try:
+        from sqlalchemy import create_engine
+        from src.db.manage_postgres import is_postgres_ready
+    except ImportError:
+        return None
+
+    if not is_postgres_ready():
+        return None
+
+    try:
+        engine = create_engine(
+            f"postgresql+psycopg://{PG_USER}:{PG_PASSWORD}@{PG_HOST}:{PG_PORT}/{PG_DATABASE}"
+        )
+        with engine.connect() as conn:
+            snap = pd.read_sql("SELECT * FROM vw_loan_portfolio_snapshot;", conn)
+            apps = pd.read_sql("SELECT * FROM vw_application_funnel;", conn)
+            monthly_rep = pd.read_sql("SELECT * FROM vw_repayment_collection_monthly;", conn)
+            vintage_mob = pd.read_sql("SELECT * FROM vw_vintage_mob_performance;", conn)
+            repayments = pd.read_sql(
+                "SELECT repayment_id, loan_id, schedule_id, payment_date, amount_paid, "
+                "principal_paid, interest_paid, late_fee_paid, payment_type, payment_channel, days_late "
+                "FROM repayments WHERE payment_date <= DATE '2025-12-31';",
+                conn,
+            )
+            first_missed = pd.read_sql(
+                """
+                SELECT s.loan_id, MIN(s.installment_number) AS first_missed_mob
+                FROM repayment_schedule s
+                LEFT JOIN (
+                    SELECT schedule_id, SUM(principal_paid + interest_paid) AS paid_amt
+                    FROM repayments
+                    WHERE payment_date <= DATE '2025-12-31' AND payment_type <> 'Recovery' AND schedule_id IS NOT NULL
+                    GROUP BY schedule_id
+                ) p ON p.schedule_id = s.schedule_id
+                WHERE s.due_date <= DATE '2025-12-31'
+                  AND COALESCE(p.paid_amt, 0) < (s.total_due - 0.05)
+                GROUP BY s.loan_id;
+                """,
+                conn,
+            )
+        engine.dispose()
+        for col in ("disbursement_date", "maturity_date", "origination_month_date", "last_payment_date"):
+            if col in snap.columns:
+                snap[col] = pd.to_datetime(snap[col])
+        apps["application_date"] = pd.to_datetime(apps["application_date"])
+        apps["decision_date"] = pd.to_datetime(apps["decision_date"])
+        repayments["payment_date"] = pd.to_datetime(repayments["payment_date"])
+        snap = snap.merge(first_missed, on="loan_id", how="left")
+        return {
+            "source_mode": "Live PostgreSQL 16",
+            "snapshot": snap,
+            "applications": apps,
+            "monthly_repayments": monthly_rep,
+            "vintage_mob": vintage_mob,
+            "repayments": repayments,
+        }
+    except Exception:
+        return None
+
+
+def _try_load_from_parquet_cache() -> dict | None:
+    """Load precomputed verified Parquet snapshots for sub-second cloud startup."""
+    snap_p = DATA_APP_CACHE_DIR / "snapshot.parquet"
+    apps_p = DATA_APP_CACHE_DIR / "applications.parquet"
+    mo_p = DATA_APP_CACHE_DIR / "monthly_repayments.parquet"
+    rep_p = DATA_APP_CACHE_DIR / "repayments_slim.parquet"
+    if not (snap_p.exists() and apps_p.exists() and mo_p.exists() and rep_p.exists()):
+        return None
+
+    snap = pd.read_parquet(snap_p)
+    apps = pd.read_parquet(apps_p)
+    monthly_rep = pd.read_parquet(mo_p)
+    repayments = pd.read_parquet(rep_p)
+    for col in ("disbursement_date", "maturity_date", "origination_month_date", "last_payment_date"):
+        if col in snap.columns:
+            snap[col] = pd.to_datetime(snap[col])
+    apps["application_date"] = pd.to_datetime(apps["application_date"])
+    apps["decision_date"] = pd.to_datetime(apps["decision_date"])
+    repayments["payment_date"] = pd.to_datetime(repayments["payment_date"])
+    return {
+        "source_mode": "Verified Parquet Snapshot",
+        "snapshot": snap,
+        "applications": apps,
+        "monthly_repayments": monthly_rep,
+        "vintage_mob": pd.DataFrame(),
+        "repayments": repayments,
+    }
 
 
 @st.cache_data(ttl="30m", show_spinner="Loading portfolio snapshot...")
 def load_app_datasets() -> dict:
     """Load canonical loan snapshot, application funnel, repayments, and vintage data."""
+    pg_data = _try_load_from_postgres()
+    if pg_data is not None:
+        return pg_data
+
+    cache_data = _try_load_from_parquet_cache()
+    if cache_data is not None:
+        return cache_data
+
     source_mode = "Verified Local Snapshot"
-    if is_postgres_ready():
-        try:
-            engine = create_engine(
-                f"postgresql+psycopg://{PG_USER}:{PG_PASSWORD}@{PG_HOST}:{PG_PORT}/{PG_DATABASE}"
-            )
-            with engine.connect() as conn:
-                snap = pd.read_sql("SELECT * FROM vw_loan_portfolio_snapshot;", conn)
-                apps = pd.read_sql("SELECT * FROM vw_application_funnel;", conn)
-                monthly_rep = pd.read_sql("SELECT * FROM vw_repayment_collection_monthly;", conn)
-                vintage_mob = pd.read_sql("SELECT * FROM vw_vintage_mob_performance;", conn)
-                repayments = pd.read_sql(
-                    "SELECT repayment_id, loan_id, schedule_id, payment_date, amount_paid, "
-                    "principal_paid, interest_paid, late_fee_paid, payment_type, payment_channel, days_late "
-                    "FROM repayments WHERE payment_date <= DATE '2025-12-31';",
-                    conn,
-                )
-                first_missed = pd.read_sql(
-                    """
-                    SELECT s.loan_id, MIN(s.installment_number) AS first_missed_mob
-                    FROM repayment_schedule s
-                    LEFT JOIN (
-                        SELECT schedule_id, SUM(principal_paid + interest_paid) AS paid_amt
-                        FROM repayments
-                        WHERE payment_date <= DATE '2025-12-31' AND payment_type <> 'Recovery' AND schedule_id IS NOT NULL
-                        GROUP BY schedule_id
-                    ) p ON p.schedule_id = s.schedule_id
-                    WHERE s.due_date <= DATE '2025-12-31'
-                      AND COALESCE(p.paid_amt, 0) < (s.total_due - 0.05)
-                    GROUP BY s.loan_id;
-                    """,
-                    conn,
-                )
-            engine.dispose()
-            for col in ("disbursement_date", "maturity_date", "origination_month_date", "last_payment_date"):
-                if col in snap.columns:
-                    snap[col] = pd.to_datetime(snap[col])
-            apps["application_date"] = pd.to_datetime(apps["application_date"])
-            apps["decision_date"] = pd.to_datetime(apps["decision_date"])
-            repayments["payment_date"] = pd.to_datetime(repayments["payment_date"])
-            snap = snap.merge(first_missed, on="loan_id", how="left")
-            source_mode = "Live PostgreSQL 16"
-            return {
-                "source_mode": source_mode,
-                "snapshot": snap,
-                "applications": apps,
-                "monthly_repayments": monthly_rep,
-                "vintage_mob": vintage_mob,
-                "repayments": repayments,
-            }
-        except Exception:
-            pass
 
     # Fallback: verified local processed tables using exact same metric definitions
     tables = load_processed_tables(DATA_PROCESSED_DIR)

@@ -26,9 +26,10 @@ desktop.ini
 ~$*.xlsx
 *.tmp
 
-# Keep generated project deliverables tracked (CSVs, workbook, reports, screenshots)
+# Keep generated project deliverables tracked (CSVs, parquet cache, workbook, reports, screenshots)
 !data/raw/*.csv
 !data/processed/*.csv
+!data/app_cache/*.parquet
 !powerbi/data/*.csv
 !excel/*.xlsx
 !docs/screenshots/*.png

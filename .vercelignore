@@ -1,0 +1,17 @@
+# Exclude large offline analytics/BI/database assets from Vercel deployment bundle
+# (The deployed app loads precomputed verified Parquet snapshots from data/app_cache/)
+.venv/
+venv/
+.pgbin/
+.pgdata/
+.pytest_cache/
+__pycache__/
+*.log
+data/raw/
+data/processed/
+powerbi/
+notebooks/
+tests/
+excel/
+docs/screenshots/
+docs/diagrams/

@@ -15,9 +15,13 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
 DATA_RAW_DIR = DATA_DIR / "raw"
 DATA_PROCESSED_DIR = DATA_DIR / "processed"
+DATA_APP_CACHE_DIR = DATA_DIR / "app_cache"
 SQL_DIR = PROJECT_ROOT / "sql"
 EXCEL_DIR = PROJECT_ROOT / "excel"
 EXCEL_WORKBOOK_PATH = EXCEL_DIR / "CredScope_Credit_Risk_Workbook.xlsx"
+GITHUB_EXCEL_RAW_URL = (
+    "https://github.com/Yadul12/credscope/raw/main/excel/CredScope_Credit_Risk_Workbook.xlsx"
+)
 POWERBI_DIR = PROJECT_ROOT / "powerbi"
 POWERBI_DATA_DIR = POWERBI_DIR / "data"
 REPORTS_DIR = PROJECT_ROOT / "reports"
