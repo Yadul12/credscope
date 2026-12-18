@@ -32,11 +32,11 @@ jobs:
       - name: Install minimal static-build & test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install --no-cache-dir pandas numpy pyarrow openpyxl pytest
+          pip install --no-cache-dir pandas numpy pyarrow openpyxl "psycopg[binary]" pytest
 
       - name: Run offline verification tests
         run: |
-          pytest -v tests/test_data_integrity.py tests/test_sql_queries.py tests/test_excel_workbook.py tests/test_metrics_consistency.py tests/test_static_site.py -k "not postgresql"
+          python -m pytest -v tests/test_data_integrity.py tests/test_sql_queries.py tests/test_excel_workbook.py tests/test_metrics_consistency.py tests/test_static_site.py -k "not postgresql"
 
       - name: Build static workbench in docs/
         run: python build_static_site.py
