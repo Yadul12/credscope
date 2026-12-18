@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CredScope — Credit Risk & Loan Portfolio Intelligence Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./assets/css/workbench.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <span class="brand-eyebrow">Credit Risk &amp; Lending Portfolio Intelligence • Static Analytical Workbench</span>
+        <h1 class="brand-title">CredScope — Loan Origination, Collections &amp; PAR 30/60/90 Workbench</h1>
+        <p class="brand-subtitle">Canonical banking analytics exported from audited Python metrics, Parquet snapshots &amp; 38 PostgreSQL analytical queries</p>
+      </div>
+      <div class="header-meta">
+        <span class="pill pill-accent" id="pill-asof">As-Of: 2025-12-31</span>
+        <span class="pill" id="pill-built">Snapshot Built: —</span>
+        <span class="pill pill-warn">Synthetic Demonstration Data</span>
+        <button class="btn" id="btn-glossary" type="button">Metric Definitions</button>
+        <div class="dropdown" id="export-dropdown">
+          <button class="btn btn-primary" id="btn-export-toggle" type="button">Export Reports ▾</button>
+          <div class="dropdown-menu">
+            <button class="dropdown-item" data-export="kpi-csv" type="button">Filtered KPI Summary (CSV)</button>
+            <button class="dropdown-item" data-export="product-csv" type="button">Product Risk Scorecard (CSV)</button>
+            <button class="dropdown-item" data-export="vintage-csv" type="button">Vintage MOB Matrix (CSV)</button>
+            <button class="dropdown-item" data-export="exec-md" type="button">Executive BI Report (Markdown)</button>
+            <button class="dropdown-item" data-export="defs-md" type="button">Canonical Metric Definitions (Markdown)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="provenance-bar">
+    <div class="provenance-inner">
+      <div><strong>Data Provenance:</strong> Static pre-computed analytical snapshot (no live database or server required). All 15,000 applications, 10,000 loans &amp; 124,002 repayments are 100% synthetic (seed <code>20251231</code>).</div>
+      <div><a href="https://github.com/Yadul12/credscope" target="_blank" rel="noopener">GitHub Repository ↗</a></div>
+    </div>
+  </div>
+
+  <main class="container">
+    <!-- Persistent Global Filter Bar -->
+    <section class="filter-bar" aria-label="Portfolio Filters">
+      <div class="filter-group">
+        <label for="flt-start-month">Origination / App From</label>
+        <select id="flt-start-month" class="filter-select"></select>
+      </div>
+      <div class="filter-group">
+        <label for="flt-end-month">Origination / App To</label>
+        <select id="flt-end-month" class="filter-select"></select>
+      </div>
+      <div class="filter-group">
+        <label for="flt-product">Loan Product</label>
+        <select id="flt-product" class="filter-select"></select>
+      </div>
+      <div class="filter-group">
+        <label for="flt-tier">Credit Tier</label>
+        <select id="flt-tier" class="filter-select"></select>
+      </div>
+      <div class="filter-group">
+        <label for="flt-region">Borrower Region</label>
+        <select id="flt-region" class="filter-select"></select>
+      </div>
+      <div class="filter-status">
+        <span class="slice-badge" id="active-slice-badge">10,000 loans • 15,000 apps</span>
+        <button class="btn" id="btn-reset-filters" type="button">Reset Filters</button>
+      </div>
+    </section>
+
+    <!-- Dynamic KPI Strip -->
+    <section class="kpi-grid" id="kpi-strip"></section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tab-bar" role="tablist" aria-label="Workbench Sections">
+      <button class="tab-btn active" data-tab="overview" role="tab">A. Executive Portfolio Overview</button>
+      <button class="tab-btn" data-tab="applications" role="tab">B. Loan Application Analytics</button>
+      <button class="tab-btn" data-tab="repayments" role="tab">C. Repayment &amp; Collections</button>
+      <button class="tab-btn" data-tab="delinquency" role="tab">D. Delinquency &amp; Default Intelligence</button>
+      <button class="tab-btn" data-tab="vintage" role="tab">E. Vintage &amp; Customer Risk</button>
+      <button class="tab-btn" data-tab="insights" role="tab">F. Business Insights &amp; SQL</button>
+    </nav>
+
+    <!-- TAB A: Executive Portfolio Overview -->
+    <section class="tab-panel active" id="panel-overview">
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Monthly Loan Disbursements &amp; Default Rate</h2>
+              <p class="card-subtitle">Click any bar to filter the portfolio to that origination month</p>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-ov-disb"></canvas></div>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Product Exposure &amp; Risk-Adjusted Spread</h2>
+              <p class="card-subtitle">Click any product bar to drill down across all KPIs</p>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-ov-product"></canvas></div>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Portfolio Delinquency Composition (Open vs. Paid Off)</h2>
+              <p class="card-subtitle">Full-book mutually exclusive DPD bucket distribution as of 2025-12-31</p>
+            </div>
+          </div>
+          <div class="chart-wrap short"><canvas id="chart-ov-buckets"></canvas></div>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Regional Capital Allocation &amp; PAR 30</h2>
+              <p class="card-subtitle">Disbursed principal, open principal &amp; credit quality by region</p>
+            </div>
+          </div>
+          <div class="chart-wrap short"><canvas id="chart-ov-region"></canvas></div>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Loan Product Portfolio Scorecard</h2>
+            <p class="card-subtitle">Audited product economics, collection efficiency, PAR 30/90 &amp; recovery performance</p>
+          </div>
+          <div class="table-toolbar">
+            <input type="search" class="table-search" id="search-product-table" placeholder="Search products..." />
+            <button class="btn" data-table-csv="product" type="button">Download CSV</button>
+          </div>
+        </div>
+        <div class="table-scroll" id="table-product-scorecard"></div>
+      </article>
+    </section>
+
+    <!-- TAB B: Loan Application Analytics -->
+    <section class="tab-panel" id="panel-applications">
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Application Origination Funnel (15,000 Applications)</h2>
+              <p class="card-subtitle">Submitted → Approved (70.53%) → Funded Loans (94.52% pull-through)</p>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-app-funnel"></canvas></div>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Monthly Approval Rate &amp; Volume Trend</h2>
+              <p class="card-subtitle">Reflects H2 2024 underwriting loosening and H1 2025 tightening</p>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-app-monthly"></canvas></div>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Primary Rejection Drivers</h2>
+              <p class="card-subtitle">Reasons recorded across rejected loan applications</p>
+            </div>
+          </div>
+          <div class="chart-wrap short"><canvas id="chart-app-rejections"></canvas></div>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Origination Channel &amp; Credit Tier Approval Rates</h2>
+              <p class="card-subtitle">Digital App, Web Portal, Branch &amp; Partner conversion metrics</p>
+            </div>
+          </div>
+          <div class="chart-wrap short"><canvas id="chart-app-channels"></canvas></div>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Monthly Application &amp; Origination Ledger</h2>
+            <p class="card-subtitle">Responds to active global filters (origination/application month, product, tier, region)</p>
+          </div>
+          <div class="table-toolbar">
+            <input type="search" class="table-search" id="search-app-table" placeholder="Filter months..." />
+            <button class="btn" data-table-csv="app-monthly" type="button">Download CSV</button>
+          </div>
+        </div>
+        <div class="table-scroll" id="table-app-monthly"></div>
+      </article>
+    </section>
+
+    <!-- TAB C: Repayment & Collections -->
+    <section class="tab-panel" id="panel-repayments">
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">24-Month Scheduled Due vs. Cash Collected</h2>
+              <p class="card-subtitle">Portfolio repayment ledger (2024-01 to 2025-12) with collection ratio (%)</p>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-rep-monthly"></canvas></div>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Cumulative Principal, Interest, Late Fees &amp; Recoveries</h2>
+              <p class="card-subtitle">Composition of $121.91M cash collected across 124,002 transactions</p>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-rep-composition"></canvas></div>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Payment Channel Discipline &amp; Average Delay</h2>
+              <p class="card-subtitle">Auto-Debit ACH vs Online Portal, Mobile App, Bank Transfer &amp; Collections Agency</p>
+            </div>
+          </div>
+          <div class="chart-wrap short"><canvas id="chart-rep-channels"></canvas></div>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Collection Efficiency &amp; Voluntary Prepayments by Credit Tier</h2>
+              <p class="card-subtitle">Super-Prime prepayment concentration vs Subprime collection drag</p>
+            </div>
+          </div>
+          <div class="chart-wrap short"><canvas id="chart-rep-tier"></canvas></div>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">24-Month Repayment &amp; Collection Efficiency Table</h2>
+            <p class="card-subtitle">Full monthly reconciliation of scheduled installments due and cash inflows</p>
+          </div>
+          <div class="table-toolbar">
+            <input type="search" class="table-search" id="search-rep-table" placeholder="Search month..." />
+            <button class="btn" data-table-csv="rep-monthly" type="button">Download CSV</button>
+          </div>
+        </div>
+        <div class="table-scroll" id="table-rep-monthly"></div>
+      </article>
+    </section>
+
+    <!-- TAB D: Delinquency & Default Intelligence -->
+    <section class="tab-panel" id="panel-delinquency">
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">PAR 30 / PAR 60 / PAR 90 by Loan Product</h2>
+              <p class="card-subtitle">Cumulative open principal at risk across product lines</p>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-del-par"></canvas></div>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Loan Tenure vs. Delinquency (Simpson's Paradox Check)</h2>
+              <p class="card-subtitle">Compare portfolio aggregate vs product-controlled default curves</p>
+            </div>
+            <div class="seg-group" id="seg-tenure-mode">
+              <button class="seg-btn active" data-mode="aggregate" type="button">Portfolio Overall</button>
+              <button class="seg-btn" data-mode="product" type="button">By Loan Product</button>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-del-tenure"></canvas></div>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Collateral Protection: EAD vs. Post-Default Recovery Rate</h2>
+              <p class="card-subtitle">Secured products (Auto, Home) recover ~48% vs ~19–27% for unsecured</p>
+            </div>
+          </div>
+          <div class="chart-wrap short"><canvas id="chart-del-recovery"></canvas></div>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Credit Tier × DTI Stress Matrix (Default Rate %)</h2>
+              <p class="card-subtitle">DTI ≥ 45% multiplies default incidence even in Prime &amp; Super-Prime tiers</p>
+            </div>
+          </div>
+          <div class="chart-wrap short"><canvas id="chart-del-dti"></canvas></div>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Pre-Default 60–89 DPD High-Exposure Watchlist Summary (Aggregated)</h2>
+            <p class="card-subtitle">Loan-level portfolio exposure concentration across 60–89 DPD segments (no borrower PII exposed)</p>
+          </div>
+          <div class="table-toolbar">
+            <input type="search" class="table-search" id="search-watchlist-table" placeholder="Search product or tier..." />
+            <button class="btn" data-table-csv="watchlist" type="button">Download CSV</button>
+          </div>
+        </div>
+        <div class="table-scroll" id="table-watchlist"></div>
+      </article>
+    </section>
+
+    <!-- TAB E: Vintage & Customer Risk -->
+    <section class="tab-panel" id="panel-vintage">
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Quarterly Vintage Cumulative 90+ DPD Curves (Equal Seasoning)</h2>
+              <p class="card-subtitle">Tracks cumulative default by Months on Book (MOB), highlighting H2 2024 deterioration</p>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-vin-curves"></canvas></div>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Time-to-Default Hazard Curve (MOB 1–18)</h2>
+              <p class="card-subtitle">83.5% of all 1,263 defaults initiate missed payments within MOB 1–9</p>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-vin-hazard"></canvas></div>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">50-Point Credit Score Band Cliff &amp; APR Spread</h2>
+              <p class="card-subtitle">Sharp nonlinear risk cliff below score 660 while APR scales linearly</p>
+            </div>
+          </div>
+          <div class="chart-wrap short"><canvas id="chart-vin-scoreband"></canvas></div>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Underwriting Scorecard Calibration (Grades A–F)</h2>
+              <p class="card-subtitle">Realized cumulative default rate vs point-in-time predicted PD</p>
+            </div>
+          </div>
+          <div class="chart-wrap short"><canvas id="chart-vin-grade"></canvas></div>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Borrower Employment &amp; Multi-Loan Stacking Risk</h2>
+              <p class="card-subtitle">Employment stability gradient &amp; household multi-loan exposure</p>
+            </div>
+          </div>
+          <div class="chart-wrap short"><canvas id="chart-vin-emp"></canvas></div>
+        </article>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Monthly Origination Vintage Heatmap (MOB 3 to 18)</h2>
+              <p class="card-subtitle">Unobserved future cells masked as — to prevent right-censoring bias</p>
+            </div>
+            <button class="btn" data-table-csv="vintage" type="button">Download CSV</button>
+          </div>
+          <div class="table-scroll" id="table-vintage-matrix"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- TAB F: Business Insights & Methodology -->
+    <section class="tab-panel" id="panel-insights">
+      <div class="callout callout-warn">
+        <strong>Analytical Integrity &amp; Causal Governance:</strong> Statistical associations reported below (credit score cliffs, DTI stress, tenure slopes, Auto-Debit ACH rates) reflect <strong>observed relationships in synthetic banking data</strong> (seed <code>20251231</code>), not proven causal mechanisms. Policy changes require controlled champion-challenger A/B testing or historical swap-set backtesting prior to rollout.
+      </div>
+
+      <div class="table-toolbar">
+        <input type="search" class="table-search" id="search-insights" placeholder="Search 14 findings by keyword (e.g., SMB, DTI, Vintage, ACH)..." style="min-width: 320px;" />
+        <button class="btn" data-export="exec-md" type="button">Download Executive Report (.md)</button>
+      </div>
+
+      <div class="insight-grid" id="insights-grid"></div>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Audited PostgreSQL Analytical Query Catalog (38 Queries)</h2>
+            <p class="card-subtitle">Pre-executed query catalog from <code>reports/sql_query_results.json</code> — click any row to inspect SQL output sample</p>
+          </div>
+          <div class="table-toolbar">
+            <input type="search" class="table-search" id="search-sql-table" placeholder="Search SQL queries..." />
+          </div>
+        </div>
+        <div class="table-scroll" id="table-sql-catalog"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Data Quality Audit &amp; Architecture Diagrams</h2>
+            <p class="card-subtitle">7-table ETL cleaning reconciliation &amp; system visual artifacts</p>
+          </div>
+        </div>
+        <div id="dq-summary-box"></div>
+        <div class="figure-grid" id="figures-gallery"></div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div><strong>CredScope</strong> — Credit Risk &amp; Loan Portfolio Intelligence • Static Snapshot Architecture (GitHub Pages)</div>
+    <div id="footer-meta">Portfolio As-Of 2025-12-31 • 100% Synthetic Dataset</div>
+  </footer>
+
+  <!-- Modal for Metric Glossary & SQL Sample Preview -->
+  <div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="card-title" id="modal-title">Details</h3>
+        <button class="modal-close" id="modal-close" type="button" aria-label="Close">✕</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="./assets/js/workbench.js"></script>
+</body>
+</html>
